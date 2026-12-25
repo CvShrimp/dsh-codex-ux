@@ -4,3 +4,4 @@ coverage/
 *.tgz
 *.local.yml
 .DS_Store
+.superpowers/
