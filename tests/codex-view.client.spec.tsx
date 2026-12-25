@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ChatSnapshot } from '@deepseek-ai/dsh-client-ui-chat/client'
 import type { CodexViewProps } from '../src/client/CodexView.tsx'
 import { CodexView } from '../src/client/CodexView.tsx'
@@ -51,7 +51,15 @@ function setup(options: SetupOptions) {
   return {
     ...rendered,
     loadOlder,
-    update: (next: ChatSnapshot) => { currentSnapshot = next; rendered.rerender(<CodexView {...props} />) },
+    update: (next: ChatSnapshot) => {
+      currentSnapshot = next
+      rendered.rerender(
+        <CodexView
+          {...props}
+          useChat={(selector: (value: ChatSnapshot) => unknown) => selector(currentSnapshot)}
+        />,
+      )
+    },
   }
 }
 
@@ -76,6 +84,13 @@ describe('CodexView', () => {
       assistantNode([{ kind: 'text', text: '完成了。' }], { turn: 1, time: end }),
     ], { 1: turnLocation(1, 'closed', start, end) })
     setup({ snapshot: runs })
+
+    expect(workedButton().getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByText('我先检查仓库。')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Ran 2 commands|Thought for a while|Viewed 2 images/u })).toBeNull()
+    expect(screen.getByText('完成了。')).toBeTruthy()
+    fireEvent.click(workedButton())
+    expect(workedButton().getAttribute('aria-expanded')).toBe('true')
 
     expect(screen.getByText('请实现功能')).toBeTruthy()
     expect(screen.getByText('我先检查仓库。')).toBeTruthy()
@@ -107,8 +122,71 @@ describe('CodexView', () => {
     expect(screen.queryByText('我先检查仓库。')).toBeNull()
     expect(screen.queryByRole('button', { name: /Ran 2 commands/u })).toBeNull()
     expect(screen.getByText('完成了。')).toBeTruthy()
+  })
+
+  it('collapses a running turn when it settles and resets a manual toggle', () => {
+    const live = snapshot([
+      userNode('继续', { turn: 2, time: 5000 }),
+      assistantNode([{ kind: 'text', text: '正在做的步骤' }], {
+        turn: 2, status: 'running', time: 6000,
+      }),
+      assistantNode([{ kind: 'text', text: '最终回答' }], { turn: 2, time: 7000 }),
+    ], { 2: turnLocation(2, 'open', 5000) })
+    const settled = snapshot([
+      userNode('继续', { turn: 2, time: 5000 }),
+      assistantNode([{ kind: 'text', text: '正在做的步骤' }], { turn: 2, time: 6000 }),
+      assistantNode([{ kind: 'text', text: '最终回答' }], { turn: 2, time: 7000 }),
+    ], { 2: turnLocation(2, 'closed', 5000, 7000) })
+    const { update } = setup({ snapshot: live, session: { running: true } })
+
+    expect(workedButton().getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByText('正在做的步骤')).toBeTruthy()
     fireEvent.click(workedButton())
-    expect(screen.getByText('我先检查仓库。')).toBeTruthy()
+    expect(workedButton().getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(workedButton())
+    expect(workedButton().getAttribute('aria-expanded')).toBe('true')
+
+    update(settled)
+    expect(workedButton().getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByText('正在做的步骤')).toBeNull()
+    expect(screen.getByText('最终回答')).toBeTruthy()
+
+    fireEvent.click(workedButton())
+    expect(workedButton().getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByText('正在做的步骤')).toBeTruthy()
+    cleanup()
+
+    setup({ snapshot: snapshot([
+      node('turn-error', { message: 'session-level failure' }, { turn: null }),
+    ]) })
+    expect(screen.getByText('session-level failure')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Worked|Working/u })).toBeNull()
+  })
+
+  it('keeps an expanded turn open when older turns are prepended', () => {
+    const make = (older: boolean) => snapshot([
+      ...older ? [
+        userNode('older task', { turn: 1, time: 1 }),
+        assistantNode([{ kind: 'text', text: 'older answer' }], { turn: 1, time: 2 }),
+      ] : [],
+      userNode('later task', { turn: 2, time: 10 }),
+      assistantNode([{ kind: 'text', text: 'later process' }], { turn: 2, time: 11 }),
+      assistantNode([{ kind: 'text', text: 'later answer' }], { turn: 2, time: 12 }),
+    ], {
+      ...older ? { 1: turnLocation(1, 'closed', 1, 2) } : {},
+      2: turnLocation(2, 'closed', 10, 12),
+    })
+    const { container, update } = setup({ snapshot: make(false) })
+    const later = (): HTMLElement => container.querySelector('[data-codex-turn="2"]') as HTMLElement
+
+    fireEvent.click(within(later()).getByRole('button', { name: /Worked for/u }))
+    expect(within(later()).getByText('later process')).toBeTruthy()
+
+    update(make(true))
+    expect(screen.getByText('older task')).toBeTruthy()
+    expect(within(later()).getByRole('button', { name: /Worked for/u }).getAttribute('aria-expanded')).toBe('true')
+    expect(within(later()).getByText('later process')).toBeTruthy()
+    cleanup()
   })
 
   it('shows live work, failures, notices, loading, and earlier-message controls', async () => {
@@ -172,6 +250,7 @@ describe('CodexView', () => {
       loadOlder,
     } as unknown as CodexViewProps
     rerender(<CodexView {...props} />)
+    fireEvent.click(workedButton())
     expect(screen.getByRole('alert').textContent).toContain('Could not load the conversation: offline')
     expect(screen.getByText('The turn ended with an error.')).toBeTruthy()
     expect(screen.getByText('model exploded')).toBeTruthy()
@@ -236,6 +315,7 @@ describe('CodexView', () => {
       toolNode('read_image', { args: { file_path: 'a.png' }, images: [image('a')], turn: 1, time: 1_000 }),
     ], { 1: turnLocation(1, 'closed', 1_000, 2_000) })
     setup({ snapshot: runs })
+    fireEvent.click(workedButton())
     const imageElement = await screen.findByAltText('Image')
     fireEvent.error(imageElement)
     await waitFor(() => {

@@ -408,8 +408,16 @@ function TurnSection({
   loadImage: CodexImageLoader
   t: CodexTranslate
 }) {
-  const [collapsed, setCollapsed] = useState(false)
-  const items = collapsed ? collapseTurnItems(turn.items) : turn.items
+  const collapsible = turn.index !== null
+  const [override, setOverride] = useState<boolean | undefined>(undefined)
+  const liveRef = useRef(live)
+  useEffect(() => {
+    if (liveRef.current === live) return
+    liveRef.current = live
+    setOverride(undefined)
+  }, [live])
+  const open = !collapsible || (override ?? live)
+  const items = collapsible && !open ? collapseTurnItems(turn.items) : turn.items
   let lead = 0
   while (lead < items.length && items[lead]?.type === 'user') lead += 1
   const renderItem = (item: CodexItem): ReactNode => {
@@ -427,12 +435,12 @@ function TurnSection({
   return (
     <section className={css.turn} data-codex-turn={turn.index ?? 'session'}>
       {items.slice(0, lead).map(renderItem)}
-      {turn.index !== null && (
+      {collapsible && (
         <WorkedHeader
           turn={turn}
           live={live}
-          collapsed={collapsed}
-          onToggle={() => { setCollapsed(!collapsed) }}
+          collapsed={!open}
+          onToggle={() => { setOverride(!open) }}
           t={t}
         />
       )}

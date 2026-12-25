@@ -23,7 +23,7 @@
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 26px;
+  gap: 30px;
 }
 
 .turn {
@@ -43,7 +43,7 @@
 }
 
 .turn > .userRow:first-child {
-  margin-bottom: 8px;
+  margin-bottom: 4px;
 }
 
 .bubble {
@@ -51,8 +51,8 @@
   background: var(--dsw-static-deepseek-500);
   background: var(--dsh-codex-ux-user-fill);
   color: var(--dsh-codex-ux-user-ink);
-  border-radius: 20px;
-  padding: 10px 16px;
+  border-radius: 18px;
+  padding: 8px 15px;
   font-size: var(--dsh-content-font-size, 14px);
   line-height: calc(22px + var(--dsh-content-font-delta, 0px));
   white-space: pre-wrap;
@@ -115,6 +115,7 @@
   align-items: center;
   gap: 4px;
   margin: 0;
+  margin-top: 2px;
   padding: 2px 0;
   border: 0;
   border-radius: 6px;
@@ -148,8 +149,8 @@
 .prose {
   min-width: 0;
   color: var(--dsw-alias-label-primary);
-  font-size: var(--dsh-content-font-size, 14px);
-  line-height: calc(24px + var(--dsh-content-font-delta, 0px));
+  font-size: calc(var(--dsh-content-font-size, 14px) + 1px);
+  line-height: 1.78;
   overflow-wrap: anywhere;
 }
 
