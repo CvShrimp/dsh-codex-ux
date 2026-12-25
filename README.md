@@ -9,16 +9,18 @@ DeepSeek Harness（DSH）Web 端的 **Codex 风格会话体验插件**。当前�
 ## 已实现
 
 - **Codex 风格会话记录**：右对齐用户气泡、附件缩略图与文件卡片。
-- **工作用时**：每轮顶部显示 `Worked for 21m 18s` / `工作了 21 分 18 秒`，运行中为 `Working for …` 且每秒走表；点击折叠条隐藏中间过程，只保留用户消息、最终正文与错误提示。
+- **回合折叠与展开**：已完成的编号回合默认折叠，只保留用户消息、最终回答、轮次提示与本轮变更回执；点击 `Worked for …` / `工作了…` 展开推理、命令、图片与中间过程文本。运行中的回合默认展开并流式显示，运行期间仍可手动展开或折叠。无法归入编号回合的会话级输出始终显示，不提供折叠切换。
+- **本轮变更回执**：只读取 `ui-deliverables` 通过回合数据发布的成功的一手文件变更事实（`TurnLocation.data.get('deliverables')?.produced`），按路径去重后显示 `Turn changes` / `本轮变更` 与 `Edited …` / `已编辑 …`。回执在回合折叠时仍可见；点击文件名按钮会经现有右侧边栏打开该文件。回执不解析 `write`、`edit`、`apply_patch` 等工具参数，不统计失败或只读调用，也不显示 `+/−` 行数、匿名编辑计数或撤销入口。
 - **自动活动分组**：
   - 连续命令类工具（`bash`、`pwsh`、`shell`、`run_code`）→ `Ran N commands`；
   - 连续图片查看结果 → `Viewed N images`，横向缩略图条，带加载占位与失败回退；
-  - 连续编辑类工具（`write`、`edit`、`str_replace_editor`、`apply_patch`）→ `Edited N files`；
+  - 连续编辑类工具（`write`、`edit`、`str_replace_editor`、`apply_patch`）→ `Edited N files`（只统计过程活动分组，不等同于本轮变更回执）；
   - 其它工具 → `Used N tools`；
   - 推理文本 → 默认折叠的 `Thought for a while`。
 - **细节**：命令与工具参数提取成单行标签并截断；失败行显示错误详情；等待中的调用有 `Running` 状态与脉冲；`run_code` 有子调用时只展示子调用；任务结束错误、重试、token 上限有轮次级提示。
 - **流式与分页**：使用共享的 Markdown 渲染器（含本地化代码复制、脚注标签），支持加载更早消息、底部自动跟随、待处理提交回声。
 - **默认视图策略**：会话没有保存过视图偏好时默认选择 `Codex`；用户显式选择「对话」或「轨迹」后不会被覆盖；插件移除后残留的 `codex` 偏好会回退到 Chat。
+- **语言 / Language**：视图文案跟随 DSH **设置 → 通用**（Settings → General）里的语言设置（`zh` / `en`）；切换后已挂载的 Codex 视图直接更新文案与无障碍名称，无需刷新页面，并保留当前回合的展开状态与滚动位置。插件不提供自己的语言开关，也不持久化语言选择。
 - **本地化与主题**：完整中英文词典；只用 `--dsw-*` 主题 token 与 CSS Modules，暗色/亮色主题都可用。
 - **独立构建**：输出标准 DSH client bundle（`lib/client.js`，`window.__ModuleLoader__.load({ id, factory })` 闭包工厂），只从宿主模块表取 `react`、`react/jsx-runtime`、`@deepseek-ai/dsh-client-ui-primitives`，其余代码内联。
 
@@ -28,7 +30,7 @@ DeepSeek Harness（DSH）Web 端的 **Codex 风格会话体验插件**。当前�
 
 ```sh
 corepack pnpm install
-corepack pnpm check       # 类型检查 + 22 个单元/组件测试 + 构建
+corepack pnpm check       # 类型检查 + 30 个行为测试（5 个测试文件） + 构建
 corepack pnpm pack        # 生成 dsh-codex-ux-0.1.0.tgz
 ```
 
@@ -105,9 +107,10 @@ cordis.patch.yml                 bundle layer：插入 id=dsh-codex-ux、name=ds
 - **依赖 Chat target**：需要启用 `ui-chat` 的 Web 组合；其它插件贡献的自定义 Chat 节点类型（goal 的 command-input、workflow-run、skill 等）暂未映射渲染；系统提示词/上下文注入、斜杠命令、压缩行、token 用量、turn-tail 交付物扩展暂未展示。
 - **没有虚拟化**：Chat 快照每次发布变化时会重建整个投影；超长历史比 Chat 的按键逐节点渲染更重。
 - **文件与图片交互**：文件链接从顶部打开，不带行号跳转；图片缩略图暂无灯箱或查看原图动作。
+- **留待 Phase B/C 的体验项**：`+/−` 差异行数、Undo/checkpoint、diff review、图片右侧画布标签页、视图下拉头部与输入框（composer）改版不在 Phase A 范围内；当前回执只列出文件路径，不做行数统计或差异审阅。
 - **默认视图仅写浏览器本地存储**：`localStorage` 中 `dsh.conversation.<sessionId>` 写入 `view: "codex"`；在插件激活前已经渲染的会话要重新选择或刷新才生效；排队提交仍由队列 dock 展示。
 - **类型声明**：npm 上的 DSH `0.1.6-alpha.2` 类型声明保留了 `.ts` 说明符，独立仓库的类型推断依赖这些声明，部分上游类型在编辑器中可能退化为宽松类型；运行与构建不受影响。升级 DSH 版本时请同步升级 `devDependencies` 并重新运行 `corepack pnpm check`。
-- **覆盖率**：已有 22 个行为测试，但尚未补齐 DSH 仓库要求的 per-file 100% 覆盖率门禁；后续迭代应继续补全分支测试。
+- **覆盖率**：已有 30 个行为测试（5 个测试文件），但尚未补齐 DSH 仓库要求的 per-file 100% 覆盖率门禁；后续迭代应继续补全分支测试。
 
 ## 下一步
 
