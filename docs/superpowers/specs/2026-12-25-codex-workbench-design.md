@@ -60,7 +60,7 @@
 - `conversation.input.left` / `right` / `plan` / `permission` / `model` 是既有增补座位，能加控件，但不能无侵入地重排整个 composer 皮肤。
 - `sidebar` 是 single 座位（B 的约束）；`sidebarRight` 已有 `openResource` / `openTab`、tab registry 与已有 tab 类型，可供 B 复用。
 - `ChatSnapshot` 能给出：用户/steering 消息、assistant 文本与流式状态、工具调用/结果与参数原文、图片引用、turn 起止时间与运行状态。turn 的 `location.data` 由 `ui-deliverables` 提供 **`deliverables`** 业务值：成功的第一方变更调用所记录的 `produced` 路径（`write`、`edit`、会变更的 `str_replace_editor`；不包含只读的 `view`，不含 `apply_patch`）、`presented` 交付物与 `changes` 公告序号。独立插件只读取这个已发布的值，不重新解析工具参数、不把只读动作算作编辑。
-- 需要 `@deepseek-ai/dsh-client-ui-deliverables`（`0.1.6-alpha.2` 已在 npm 发布）作**类型来源**（`devDependencies`），以便 `ConversationTurnDataMap.deliverables` 的类型合并；运行时不 import 它的值，它未装载时回执自动缺席。`ui-deliverables` 还提供原生变更汇总卡与 review tab（数据来自 Host 路由，不在 `ChatSnapshot` 中）；A 不复刻它的 diff/review 逻辑，也不显示 `+/−` 行数或 Undo（见 A3 / Phase C）。
+- `deliverables` 的类型合并随 `ui-deliverables` 的内部声明发布，但 `0.1.6-alpha.2` 公开的 `./client` 声明没有重导出它；插件读取 `location.data.get('deliverables')` 时用本地窄结构类型（只声明用到的 `produced: { seq, path }[]`），不 deep import 内部路径、不加运行时依赖。它未装载时回执自动缺席。`ui-deliverables` 还提供原生变更汇总卡与 review tab（数据来自 Host 路由，不在 `ChatSnapshot` 中）；A 不复刻它的 diff/review 逻辑，也不显示 `+/−` 行数或 Undo（见 A3 / Phase C）。
 - 语言：`dsh-client-locale` 内置 `zh` / `en`；用户选择在 Settings → General 中生效并即时刷新槽渲染文案；loopback 页面由 Host 的 `settings.yaml` 持久化，无显式偏好时按浏览器语言匹配并回退到 English。插件只注册字典并从 `t` 取文案。
 
 ## 5. A —— 会话层做完整（现在这一轮）
