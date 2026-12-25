@@ -1,0 +1,4 @@
+# dsh-codex-view bundle layer: inserts the browser-only dsh-codex conversation view.
+- insert:
+    - id: dsh-codex
+      name: dsh-codex-view
