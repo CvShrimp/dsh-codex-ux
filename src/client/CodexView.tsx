@@ -443,14 +443,12 @@ function TurnSection({
   t: CodexTranslate
 }) {
   const collapsible = turn.index !== null
-  const [override, setOverride] = useState<boolean | undefined>(undefined)
-  const liveRef = useRef(live)
+  const [override, setOverride] = useState<{ readonly live: boolean; readonly open: boolean } | undefined>(undefined)
   useEffect(() => {
-    if (liveRef.current === live) return
-    liveRef.current = live
-    setOverride(undefined)
+    setOverride(previous => (previous !== undefined && previous.live !== live ? undefined : previous))
   }, [live])
-  const open = !collapsible || (override ?? live)
+  const current = override !== undefined && override.live === live ? override : undefined
+  const open = !collapsible || (current?.open ?? live)
   const items = collapsible && !open ? collapseTurnItems(turn.items) : turn.items
   let lead = 0
   while (lead < items.length && items[lead]?.type === 'user') lead += 1
@@ -475,7 +473,7 @@ function TurnSection({
           turn={turn}
           live={live}
           collapsed={!open}
-          onToggle={() => { setOverride(!open) }}
+          onToggle={() => { setOverride({ live, open: !open }) }}
           t={t}
         />
       )}
