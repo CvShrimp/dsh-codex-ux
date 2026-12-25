@@ -1,9 +1,9 @@
-/* dsh-codex conversation view. Colors come from theme tokens; the user
+/* dsh-codex-ux conversation view. Colors come from theme tokens; the user
    bubble is derived from theme palette entries so both color schemes work. */
 
 .root {
-  --dsh-codex-user-fill: color-mix(in oklab, var(--dsw-static-deepseek-500) 58%, var(--dsw-static-red-400) 42%);
-  --dsh-codex-user-ink: var(--dsw-static-neutral-00);
+  --dsh-codex-ux-user-fill: color-mix(in oklab, var(--dsw-static-deepseek-500) 58%, var(--dsw-static-red-400) 42%);
+  --dsh-codex-ux-user-ink: var(--dsw-static-neutral-00);
   position: relative;
   display: flex;
   flex-direction: column;
@@ -49,8 +49,8 @@
 .bubble {
   max-width: min(82%, 640px);
   background: var(--dsw-static-deepseek-500);
-  background: var(--dsh-codex-user-fill);
-  color: var(--dsh-codex-user-ink);
+  background: var(--dsh-codex-ux-user-fill);
+  color: var(--dsh-codex-ux-user-ink);
   border-radius: 20px;
   padding: 10px 16px;
   font-size: var(--dsh-content-font-size, 14px);
@@ -295,10 +295,10 @@
 
 .row[data-status='running'] .rowGlyph,
 .row[data-status='running'] .rowPrefix {
-  animation: dsh-codex-pulse 1.4s ease-in-out infinite;
+  animation: dsh-codex-ux-pulse 1.4s ease-in-out infinite;
 }
 
-@keyframes dsh-codex-pulse {
+@keyframes dsh-codex-ux-pulse {
   0%,
   100% {
     opacity: 1;

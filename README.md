@@ -1,8 +1,8 @@
-# dsh-codex
+# dsh-codex-ux
 
 DeepSeek Harness（DSH）Web 端的 **Codex 风格会话体验插件**。当前是首版 `0.1.0`：在现有的 Chat target 之上提供独立的 `Codex` 会话视图，并把没有显式选择过视图的会话默认切到这个视图。
 
-插件名与 Cordis 行 id 仍是 `dsh-codex`；npm 包名是 **`dsh-codex-view`**。`dsh-codex` 和 `dsh-codex-ui` 这两个名字在 npm 上已被其它项目占用（`dsh-codex@0.3.2` 是另一款模型接入插件，不是本项目），所以发布用包名避开了冲突。若以后改名，`package.json` 的 `name`、`tsdown.config.ts` 的 `PLUGIN_ID`、`cordis.patch.yml` 中行的 `name` 三处必须一起改。
+项目、npm 包名、Cordis 插件名与行 id 统一为 **`dsh-codex-ux`**；会话视图 id 仍是 `codex`（已保存的 `view: "codex"` 偏好与 localStorage key 保持兼容）。以后若改名，`package.json` 的 `name`、`tsdown.config.ts` 的 `PLUGIN_ID`、`cordis.patch.yml` 中行的 `name` 三处必须一起改。
 
 兼容目标：DSH `0.1.6-alpha.2`（Web profile，Node `^22.19` 或 `>=24`）。Web 插件宿主已提供 React、React JSX runtime 与共享的 `@deepseek-ai/dsh-client-ui-primitives` 模块。
 
@@ -29,7 +29,7 @@ DeepSeek Harness（DSH）Web 端的 **Codex 风格会话体验插件**。当前�
 ```sh
 corepack pnpm install
 corepack pnpm check       # 类型检查 + 22 个单元/组件测试 + 构建
-corepack pnpm pack        # 生成 dsh-codex-view-0.1.0.tgz
+corepack pnpm pack        # 生成 dsh-codex-ux-0.1.0.tgz
 ```
 
 ### 安装到 DSH profile
@@ -37,7 +37,7 @@ corepack pnpm pack        # 生成 dsh-codex-view-0.1.0.tgz
 安装成 bundle 前，profile 需要已包含 Web 应用。对已有 `web` profile 直接添加即可：
 
 ```sh
-dsh plugin --profile web add ./dsh-codex-view-0.1.0.tgz
+dsh plugin --profile web add ./dsh-codex-ux-0.1.0.tgz
 dsh --profile web
 ```
 
@@ -45,14 +45,14 @@ dsh --profile web
 
 ```sh
 dsh --profile codex-dev --from-default-profile web --dump-config >/dev/null
-dsh plugin --profile codex-dev add ./dsh-codex-view-0.1.0.tgz
+dsh plugin --profile codex-dev add ./dsh-codex-ux-0.1.0.tgz
 dsh --profile codex-dev
 ```
 
 也可以在插件 checkout 目录直接 `dsh plugin --profile <name> add .`（或 `link:.` 做本地联动）。卸载：
 
 ```sh
-dsh plugin --profile <name> remove dsh-codex-view
+dsh plugin --profile <name> remove dsh-codex-ux
 ```
 
 > 安装插件会执行包代码；请只安装你信任的包。Windows 上如果 DSH 子进程找不到 `pnpm`，确保 PATH 里有可用的 `pnpm` 命令即可（`corepack enable` 或自建包装脚本）。
@@ -62,16 +62,16 @@ dsh plugin --profile <name> remove dsh-codex-view
 先在插件仓库构建，然后在 DSH checkout 里用 overlay 直接加载本仓库的 Host 入口（client 模块扫描会依据最近的 `package.json` 找到 `lib/client.js`）：
 
 ```sh
-# dsh-codex 仓库
+# dsh-codex-ux 仓库
 corepack pnpm build
 
 # 写一个仅本机使用的 patch（路径按实际修改），例如 dev.patch.local.yml：
 # - insert:
-#     - id: dsh-codex-dev
-#       name: 'D:/Code/gitProjects/dsh-codex/lib/index.js'
+#     - id: dsh-codex-ux-dev
+#       name: 'D:/Code/gitProjects/dsh-codex-ux/lib/index.js'
 
 # deepseek-harness 仓库
-corepack pnpm dsh --profile web --patch D:/Code/gitProjects/dsh-codex/dev.patch.local.yml
+corepack pnpm dsh --profile web --patch D:/Code/gitProjects/dsh-codex-ux/dev.patch.local.yml
 ```
 
 改完插件源码后重新 `corepack pnpm build` 并刷新页面或重启即可。源码开发时如修改了默认视图策略，已有显式视图偏好的会话保持原选择；要恢复默认视图，选择侧栏里的「Codex」标签。
@@ -89,7 +89,7 @@ src/client/default-view.ts       默认视图偏好写入与会话列表订阅
 src/client/locales.ts            `codex` 命名空间中英词典
 tests/                           模型、格式化、默认视图与组件交互测试
 tsdown.config.ts                 独立 Host/Client 构建（含 CSS Modules 编译与样式注入）
-cordis.patch.yml                 bundle layer：插入 id=dsh-codex、name=dsh-codex-view 的插件行
+cordis.patch.yml                 bundle layer：插入 id=dsh-codex-ux、name=dsh-codex-ux 的插件行
 ```
 
 ## 实现要点

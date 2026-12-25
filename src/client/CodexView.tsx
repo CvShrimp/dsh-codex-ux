@@ -1,4 +1,4 @@
-/** dsh-codex conversation view: Codex-style transcript over the Chat target. */
+/** dsh-codex-ux conversation view: Codex-style transcript over the Chat target. */
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { ImageAttachmentRef } from '@deepseek-ai/dsh-attachment'
 import type { PendingSubmission, SessionSnapshot } from '@deepseek-ai/dsh-api-session-controller/client'
@@ -452,7 +452,7 @@ function collectObservedIds(snapshot: import('@deepseek-ai/dsh-client-ui-chat/cl
   return ids
 }
 
-/** The dsh-codex `conversation.view` entry. */
+/** The dsh-codex-ux `conversation.view` entry. */
 export const CodexView = memo(function CodexView({
   useChat, useSession, loadImage, openFile, openExternalLink, loadOlder, t,
 }: CodexViewProps): ReactNode {

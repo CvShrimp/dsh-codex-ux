@@ -1,4 +1,4 @@
-/** `codex` namespace dictionaries for the dsh-codex conversation view. */
+/** `codex` namespace dictionaries for the dsh-codex-ux conversation view. */
 import type {} from '@deepseek-ai/dsh-client-ui-slots'
 
 /** Locale namespace owned by this plugin. */
@@ -54,7 +54,7 @@ export type CodexKey = keyof typeof zh
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
   interface LocaleNamespaceMap {
-    /** dsh-codex conversation view copy. */
+    /** dsh-codex-ux conversation view copy. */
     codex: CodexKey
   }
 }

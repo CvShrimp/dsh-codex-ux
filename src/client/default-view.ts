@@ -1,13 +1,13 @@
 /**
  * Default-view policy: sessions that never stored a Conversation view choice
- * open the dsh-codex view. Explicit choices (Chat, Trajectory, …) stay intact.
+ * open the dsh-codex-ux view. Explicit choices (Chat, Trajectory, …) stay intact.
  */
 import type { Context } from '@deepseek-ai/cordis'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 // Type-only: the Context.sessions merge.
 import type {} from '@deepseek-ai/dsh-api-session-controller/client'
 
-/** View id registered by dsh-codex in `conversation.view`. */
+/** View id registered by dsh-codex-ux in `conversation.view`. */
 export const CODEX_VIEW_ID = 'codex'
 
 /** localStorage key prefix shared with ui-conversation's per-session store. */
@@ -24,7 +24,7 @@ function storedObject(raw: string): Record<string, unknown> | undefined {
 }
 
 /**
- * Give a session the dsh-codex view when it has no stored view preference.
+ * Give a session the dsh-codex-ux view when it has no stored view preference.
  * Existing explicit choices, drafts, and corrupt values are left untouched.
  * @param sessionId - Session owning the preference entry.
  * @param viewId - view id to select when none is stored.
@@ -66,5 +66,5 @@ export function installDefaultViewPolicy(ctx: Context): void {
     }
   }
   prefer()
-  ctx.effect(() => ctx.sessions.list.subscribe(prefer), 'dsh-codex: default view preference')
+  ctx.effect(() => ctx.sessions.list.subscribe(prefer), 'dsh-codex-ux: default view preference')
 }

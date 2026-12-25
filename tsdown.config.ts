@@ -4,8 +4,8 @@ import { transform } from 'lightningcss'
 import { defineConfig, type TsdownPlugin } from 'tsdown'
 
 // Must equal the npm package name: the client module table addresses rows by it.
-const PLUGIN_ID = 'dsh-codex-view'
-const CSS_PREFIX = '\0dsh-codex-css:'
+const PLUGIN_ID = 'dsh-codex-ux'
+const CSS_PREFIX = '\0dsh-codex-ux-css:'
 const CSS_SUFFIX = '.mjs'
 
 function styleModule(fileId: string, css: string, classMap: Readonly<Record<string, string>>): string {
@@ -26,7 +26,7 @@ function styleModule(fileId: string, css: string, classMap: Readonly<Record<stri
 
 /** Compile `.module.css` to hashed class names and inject one style tag at module evaluation. */
 const cssModulesPlugin: TsdownPlugin = {
-  name: 'dsh-codex-css-modules',
+  name: 'dsh-codex-ux-css-modules',
   resolveId(source, importer) {
     if (!source.endsWith('.module.css') || source.startsWith('\0')) return null
     const absolute = importer === undefined

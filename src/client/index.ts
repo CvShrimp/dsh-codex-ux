@@ -1,5 +1,5 @@
 /**
- * dsh-codex browser plugin: registers the Codex-style Conversation view and
+ * dsh-codex-ux browser plugin: registers the Codex-style Conversation view and
  * makes it the default for sessions without an explicit view preference.
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
@@ -22,7 +22,7 @@ export type { CodexViewInjected } from './CodexView.tsx'
 export { ensureCodexViewPreference, CODEX_VIEW_ID } from './default-view.ts'
 
 /** Cordis plugin name. */
-export const name = 'dsh-codex'
+export const name = 'dsh-codex-ux'
 
 /** Required client services: slots, session bindings, image URLs, copy, and the right Sidebar. */
 export const inject = ['slots', 'sessions', 'uiConversation', 'locale', 'sidebarRight']
@@ -33,7 +33,7 @@ export const inject = ['slots', 'sessions', 'uiConversation', 'locale', 'sidebar
  * @param ctx - client root context.
  */
 export function apply(ctx: ClientContext): void {
-  ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'dsh-codex: dictionaries')
+  ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'dsh-codex-ux: dictionaries')
   const t = ctx.locale.bind(NS)
   installDefaultViewPolicy(ctx)
   ctx.slots.inject('conversation.view', () => ctx.slots.register({
@@ -44,7 +44,7 @@ export function apply(ctx: ClientContext): void {
     label: () => t('view.label'),
     inject: (sessionId: SessionId): CodexViewInjected => {
       const binding = ctx.sessions.binding(sessionId)
-      if (binding === undefined) throw new Error(`dsh-codex: unknown session "${sessionId}"`)
+      if (binding === undefined) throw new Error(`dsh-codex-ux: unknown session "${sessionId}"`)
       const loadImage: CodexImageLoader = Object.assign(
         (attachment: ImageAttachmentRef) => ctx.uiConversation.imageUrl(sessionId, attachment),
         { peek: (attachment: ImageAttachmentRef) => ctx.uiConversation.peekImageUrl(sessionId, attachment) },

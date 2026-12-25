@@ -1,4 +1,4 @@
-/** Shared fixtures for dsh-codex unit and component tests. */
+/** Shared fixtures for dsh-codex-ux unit and component tests. */
 import type { ImageAttachmentRef } from '@deepseek-ai/dsh-attachment'
 import type { ChatConversationViewNode, ChatSnapshot } from '@deepseek-ai/dsh-client-ui-chat/client'
 import type { CodexTranslate } from '../src/client/format.ts'

@@ -1,5 +1,5 @@
 {
-  "name": "dsh-codex-view",
+  "name": "dsh-codex-ux",
   "version": "0.1.0",
   "description": "Codex-style conversation view for the DeepSeek Harness Web GUI: user bubbles, worked-for timing, and collapsible activity groups over the existing Chat target.",
   "license": "MIT",
