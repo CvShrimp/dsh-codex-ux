@@ -81,6 +81,11 @@ export interface CodexTurn {
   /** Null while the Turn is open; elapsed time then grows from `startedAt`. */
   readonly endedAt: number | null
   readonly running: boolean
+  /**
+   * Settled first-party mutation paths recorded by `ui-deliverables`.
+   * Its published facts are the only source; absent turn data yields `[]`.
+   */
+  readonly editedFiles: readonly string[]
   readonly items: readonly CodexItem[]
 }
 
@@ -89,6 +94,10 @@ interface UserData {
   readonly time: number
   readonly referenceLabels?: readonly string[]
   readonly skillNames?: readonly string[]
+}
+
+interface TurnDeliverables {
+  readonly produced?: readonly { readonly seq: number; readonly path: string }[]
 }
 
 interface MutableGroup {
@@ -173,9 +182,13 @@ function textOf(content: readonly unknown[]): string {
   return parts.join('\n').trim()
 }
 
-function classifyTool(name: string, images: readonly ImageAttachmentRef[]): ActivityCategory {
+function classifyTool(name: string, raw: string, images: readonly ImageAttachmentRef[]): ActivityCategory {
   if (COMMAND_TOOLS.has(name)) return 'commands'
-  if (EDIT_TOOLS.has(name)) return 'edits'
+  if (EDIT_TOOLS.has(name)) {
+    if (name !== 'str_replace_editor') return 'edits'
+    const command = parseArgs(raw)?.command
+    return command === 'create' || command === 'str_replace' || command === 'insert' ? 'edits' : 'tools'
+  }
   if (name === 'read_image' || images.length > 0) return 'images'
   return 'tools'
 }
@@ -211,7 +224,7 @@ function toolItem(
   const name = toolName(block)
   const raw = toolArgs(block)
   const images = settled ? imageRefs(block.content) : []
-  const category = classifyTool(name, images)
+  const category = classifyTool(name, raw, images)
   const status = !settled ? 'running' : block.isError ? 'error' : 'done'
   const detail = settled && block.isError ? failureDetail(block) : undefined
   return {
@@ -453,6 +466,15 @@ export function buildCodexTranscript(snapshot: ChatSnapshot): readonly CodexTurn
   for (const turn of turns) {
     if (turn.items.length === 0) continue
     const location = turn.number === null ? undefined : snapshot.timeline.turns.get(turn.number)
+    const data = location?.data as unknown as { get(key: string): unknown } | undefined
+    const produced = (data?.get('deliverables') as TurnDeliverables | undefined)?.produced ?? []
+    const editedFiles: string[] = []
+    const seenPaths = new Set<string>()
+    for (const entry of produced) {
+      if (seenPaths.has(entry.path)) continue
+      seenPaths.add(entry.path)
+      editedFiles.push(entry.path)
+    }
     const startedAt = location?.start?.time ?? turn.firstTime ?? turn.lastTime ?? null
     const running = location?.status === 'open'
     const endedAt = running
@@ -463,6 +485,7 @@ export function buildCodexTranscript(snapshot: ChatSnapshot): readonly CodexTurn
       startedAt,
       endedAt,
       running,
+      editedFiles,
       items: turn.items,
     })
   }

@@ -152,4 +152,30 @@ describe('buildCodexTranscript', () => {
     expect((items[0] as { message?: string }).message).toBeUndefined()
     expect(items[1]).toMatchObject({ type: 'notice', code: 'turn-max-tokens' })
   })
+
+  it('reads edited files from turn deliverables, deduped and missing-safe', () => {
+    const nodes: ChatConversationViewNode[] = [
+      userNode('edit files', { turn: 1 }),
+      assistantNode([{ kind: 'text', text: 'done' }], { turn: 1 }),
+    ]
+    const withFiles = buildCodexTranscript(snapshot(nodes, {
+      1: turnLocation(1, 'closed', 0, 1000, ['src/a.ts', 'src/a.ts', 'src/b.ts']),
+    }))
+    expect(withFiles[0]?.editedFiles).toEqual(['src/a.ts', 'src/b.ts'])
+    const noDeliverables = buildCodexTranscript(snapshot(nodes, {
+      1: turnLocation(1, 'closed', 0, 1000),
+    }))
+    expect(noDeliverables[0]?.editedFiles).toEqual([])
+  })
+
+  it('classifies str_replace_editor view as tools and mutation commands as edits', () => {
+    const view = buildCodexTranscript(snapshot([
+      toolNode('str_replace_editor', { args: { command: 'view', path: 'src/a.ts' } }),
+    ], { 1: turnLocation(1, 'closed', 0, 100) }))
+    expect(view[0]?.items[0]).toMatchObject({ type: 'group', category: 'tools' })
+    const edit = buildCodexTranscript(snapshot([
+      toolNode('str_replace_editor', { args: { command: 'str_replace', path: 'src/a.ts' } }),
+    ], { 1: turnLocation(1, 'closed', 0, 100) }))
+    expect(edit[0]?.items[0]).toMatchObject({ type: 'group', category: 'edits' })
+  })
 })

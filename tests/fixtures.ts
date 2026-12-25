@@ -147,19 +147,31 @@ export function runningToolNode(
   }, turnOption(options.turn))
 }
 
-/** Turn timeline entry with optional boundaries. */
+/** Turn timeline entry with optional boundaries and recorded deliverables. */
 export function turnLocation(
   turn: number,
   status: 'open' | 'closed' | 'unknown',
   start?: number,
   end?: number,
+  produced?: readonly string[],
 ): unknown {
+  const deliverables = produced === undefined
+    ? undefined
+    : { produced: produced.map((path, seq) => ({ seq, path })) }
+  const values: Record<string, unknown> = deliverables === undefined ? {} : { deliverables }
   return {
     turn,
     status,
     ...start === undefined ? {} : { start: { time: start } },
     ...end === undefined ? {} : { end: { time: end } },
     steps: [],
+    data: {
+      get: (key: string) => values[key],
+      source: (key: string) => {
+        const value = values[key]
+        return { getSnapshot: () => value, subscribe: () => () => {} }
+      },
+    },
   }
 }
 
