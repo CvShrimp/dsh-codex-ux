@@ -47,6 +47,10 @@ export const zh = {
   'markdown.copied': '已复制',
   'markdown.footnotes': '脚注',
   'message.you': '你',
+  'receipt.label': '本轮变更',
+  'receipt.editedFiles.one': '已编辑 {count} 个文件',
+  'receipt.editedFiles.other': '已编辑 {count} 个文件',
+  'receipt.openFileNamed': '打开 {name}',
 } satisfies Record<string, string>
 
 /** Key union of the codex namespace. */
@@ -102,4 +106,8 @@ export const en = {
   'markdown.copied': 'Copied',
   'markdown.footnotes': 'Footnotes',
   'message.you': 'You',
+  'receipt.label': 'Turn changes',
+  'receipt.editedFiles.one': 'Edited {count} file',
+  'receipt.editedFiles.other': 'Edited {count} files',
+  'receipt.openFileNamed': 'Open {name}',
 } satisfies Record<CodexKey, string>

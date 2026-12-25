@@ -20,6 +20,8 @@ interface SetupOptions {
   session?: Partial<SessionSnapshot>
   loadImage?: CodexViewProps['loadImage']
   loadOlder?: () => Promise<void>
+  openFile?: CodexViewProps['openFile']
+  language?: 'en' | 'zh'
 }
 
 function setup(options: SetupOptions) {
@@ -33,32 +35,35 @@ function setup(options: SetupOptions) {
     ...options.session,
   }
   let currentSnapshot = options.snapshot
+  let currentLanguage = options.language ?? 'en'
   const loadImage = options.loadImage ?? Object.assign(
     (attachment: unknown) => Promise.resolve(`blob:${(attachment as { id: string }).id}`),
     { peek: () => undefined },
   )
   const loadOlder = options.loadOlder ?? vi.fn(async () => {})
-  const props = {
+  const openFile = options.openFile ?? vi.fn()
+  const openExternalLink = vi.fn()
+  const makeProps = (language: 'en' | 'zh'): CodexViewProps => ({
     useChat: (selector: (value: ChatSnapshot) => unknown) => selector(currentSnapshot),
     useSession: (selector: (value: typeof sessionState) => unknown) => selector(sessionState),
-    t: translator('en'),
+    t: translator(language),
     loadImage,
-    openFile: async () => {},
-    openExternalLink: vi.fn(),
+    openFile,
+    openExternalLink,
     loadOlder,
-  } as unknown as CodexViewProps
-  const rendered = render(<CodexView {...props} />)
+  } as unknown as CodexViewProps)
+  const rendered = render(<CodexView {...makeProps(currentLanguage)} />)
   return {
     ...rendered,
     loadOlder,
+    openFile,
+    setLanguage: (language: 'en' | 'zh') => {
+      currentLanguage = language
+      rendered.rerender(<CodexView {...makeProps(language)} />)
+    },
     update: (next: ChatSnapshot) => {
       currentSnapshot = next
-      rendered.rerender(
-        <CodexView
-          {...props}
-          useChat={(selector: (value: ChatSnapshot) => unknown) => selector(currentSnapshot)}
-        />,
-      )
+      rendered.rerender(<CodexView {...makeProps(currentLanguage)} />)
     },
   }
 }
@@ -187,6 +192,63 @@ describe('CodexView', () => {
     expect(within(later()).getByRole('button', { name: /Worked for/u }).getAttribute('aria-expanded')).toBe('true')
     expect(within(later()).getByText('later process')).toBeTruthy()
     cleanup()
+  })
+
+  it('shows a turn work receipt in the collapsed state and opens files', () => {
+    const openFile = vi.fn()
+    setup({
+      snapshot: snapshot([
+        userNode('edit files', { turn: 1 }),
+        assistantNode([{ kind: 'text', text: 'done' }], { turn: 1 }),
+      ], {
+        1: turnLocation(1, 'closed', 0, 1000, ['src/a.ts', 'src/a.ts', 'src/b.ts']),
+      }),
+      openFile,
+    })
+    expect(workedButton().getAttribute('aria-expanded')).toBe('false')
+    expect(screen.getByRole('group', { name: 'Turn changes' })).toBeTruthy()
+    expect(screen.getByText('Edited 2 files')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Open src/a.ts' }))
+    expect(openFile).toHaveBeenCalledWith('src/a.ts')
+    fireEvent.click(workedButton())
+    expect(screen.getByRole('group', { name: 'Turn changes' })).toBeTruthy()
+  })
+
+  it('omits the work receipt when no deliverables were produced', () => {
+    setup({
+      snapshot: snapshot([
+        userNode('no files', { turn: 1 }),
+        assistantNode([{ kind: 'text', text: 'done' }], { turn: 1 }),
+        toolNode('str_replace_editor', { args: { command: 'view', path: 'src/a.ts' }, turn: 1 }),
+      ], { 1: turnLocation(1, 'closed', 0, 1000) }),
+    })
+    expect(screen.queryByRole('group', { name: 'Turn changes' })).toBeNull()
+  })
+
+  it('switches languages live without losing disclosure state', () => {
+    const { setLanguage } = setup({
+      snapshot: snapshot([
+        userNode('edit files', { turn: 1 }),
+        assistantNode([{ kind: 'text', text: 'intermediate note' }], { turn: 1 }),
+        assistantNode([{ kind: 'text', text: 'final answer' }], { turn: 1 }),
+      ], {
+        1: turnLocation(1, 'closed', 0, 1000, ['src/a.ts']),
+      }),
+      language: 'en',
+    })
+    fireEvent.click(workedButton())
+    expect(screen.getByText('intermediate note')).toBeTruthy()
+    expect(screen.getByText('Edited 1 file')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Open src/a.ts' })).toBeTruthy()
+
+    setLanguage('zh')
+    const worked = screen.getByRole('button', { name: /工作了/u })
+    expect(worked.getAttribute('aria-expanded')).toBe('true')
+    expect(worked.textContent).toContain('工作了')
+    expect(screen.getByText('intermediate note')).toBeTruthy()
+    expect(screen.getByText('已编辑 1 个文件')).toBeTruthy()
+    expect(screen.getByRole('group', { name: '本轮变更' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '打开 src/a.ts' })).toBeTruthy()
   })
 
   it('shows live work, failures, notices, loading, and earlier-message controls', async () => {

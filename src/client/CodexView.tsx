@@ -400,12 +400,46 @@ function WorkedHeader({
   )
 }
 
+function EditedFilesCard({
+  files, openFile, t,
+}: {
+  files: readonly string[]
+  openFile: CodexViewInjected['openFile']
+  t: CodexTranslate
+}) {
+  if (files.length === 0) return null
+  const count = files.length
+  return (
+    <div className={css.receipt} role="group" aria-label={t('receipt.label')}>
+      <div className={css.receiptSummary}>
+        <span className={css.receiptIcon} aria-hidden="true">
+          <IconEditOutline16 size={14} />
+        </span>
+        <span>{t(count === 1 ? 'receipt.editedFiles.one' : 'receipt.editedFiles.other', { count })}</span>
+      </div>
+      <div className={css.receiptFiles}>
+        {files.map(path => (
+          <button
+            key={path}
+            type="button"
+            className={css.receiptFile}
+            title={path}
+            aria-label={t('receipt.openFileNamed', { name: path })}
+            onClick={() => { openFile(path) }}
+          >{path}</button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function TurnSection({
-  turn, live, loadImage, t,
+  turn, live, loadImage, openFile, t,
 }: {
   turn: CodexTurn
   live: boolean
   loadImage: CodexImageLoader
+  openFile: CodexViewInjected['openFile']
   t: CodexTranslate
 }) {
   const collapsible = turn.index !== null
@@ -434,6 +468,7 @@ function TurnSection({
   }
   return (
     <section className={css.turn} data-codex-turn={turn.index ?? 'session'}>
+      <EditedFilesCard files={turn.editedFiles} openFile={openFile} t={t} />
       {items.slice(0, lead).map(renderItem)}
       {collapsible && (
         <WorkedHeader
@@ -525,6 +560,7 @@ export const CodexView = memo(function CodexView({
                 turn={turn}
                 live={turn.running || (sessionRunning && index === lastIndex && turn.endedAt === null)}
                 loadImage={loadImage}
+                openFile={openFile}
                 t={t}
               />
             ))}
