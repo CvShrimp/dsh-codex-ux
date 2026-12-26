@@ -1,0 +1,4 @@
+# dsh-codex-ux bundle layer: inserts the browser-only dsh-codex-ux conversation view.
+- insert:
+    - id: dsh-codex-ux
+      name: dsh-codex-ux
