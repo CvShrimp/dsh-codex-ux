@@ -4,7 +4,7 @@ DeepSeek Harness（DSH）Web 端的 **Codex 风格会话体验插件**。当前�
 
 项目、npm 包名、Cordis 插件名与行 id 统一为 **`dsh-codex-ux`**；会话视图 id 仍是 `codex`（已保存的 `view: "codex"` 偏好与 localStorage key 保持兼容）。以后若改名，`package.json` 的 `name`、`tsdown.config.ts` 的 `PLUGIN_ID`、`cordis.patch.yml` 中行的 `name` 三处必须一起改。
 
-兼容目标：DSH `0.1.6-alpha.2`（Web profile，Node `^22.19` 或 `>=24`）。Web 插件宿主已提供 React、React JSX runtime 与共享的 `@deepseek-ai/dsh-client-ui-primitives` 模块。
+兼容目标：DSH `0.3.0-rc.5`（Web profile，Node `^24.22.3` 或 `>=26.13.1`，React 19.3）。Web 插件宿主已提供 React、React JSX runtime 与共享的 `@deepseek-ai/dsh-client-ui-primitives/client` 模块；插件构建依赖与类型也锁定在同一 DSH 版本。
 
 ## 已实现
 
@@ -22,15 +22,15 @@ DeepSeek Harness（DSH）Web 端的 **Codex 风格会话体验插件**。当前�
 - **默认视图策略**：会话没有保存过视图偏好时默认选择 `Codex`；用户显式选择「对话」或「轨迹」后不会被覆盖；插件移除后残留的 `codex` 偏好会回退到 Chat。
 - **语言 / Language**：视图文案跟随 DSH **设置 → 通用**（Settings → General）里的语言设置（`zh` / `en`）；切换后已挂载的 Codex 视图直接更新文案与无障碍名称，无需刷新页面，并保留当前回合的展开状态与滚动位置。插件不提供自己的语言开关，也不持久化语言选择。
 - **本地化与主题**：完整中英文词典；只用 `--dsw-*` 主题 token 与 CSS Modules，暗色/亮色主题都可用。
-- **独立构建**：输出标准 DSH client bundle（`lib/client.js`，`window.__ModuleLoader__.load({ id, factory })` 闭包工厂），只从宿主模块表取 `react`、`react/jsx-runtime`、`@deepseek-ai/dsh-client-ui-primitives`，其余代码内联。
+- **独立构建**：输出标准 DSH client bundle（`lib/client.js`，`window.__ModuleLoader__.load({ id, factory, meta })` 闭包工厂），只从宿主模块表取 `react`、`react/jsx-runtime`、`@deepseek-ai/dsh-client-ui-primitives/client`，其余代码内联。CSS Modules 由 lightningcss 编译，样式文本随注册 `meta.stylesheets` 交给 DSH 渲染器安装和卸载，模块求值时不直接写 `<style>`。
 
 ## 快速开始
 
-要求：Node `^22.19` 或 `>=24`、pnpm 11（可用 `corepack pnpm`），以及已安装并可运行的 DSH CLI（或 DSH 源码 checkout 里的 `pnpm dsh`）。
+要求：Node `^24.22.3` 或 `>=26.13.1`、pnpm 11（可用 `corepack pnpm`），以及已安装并可运行的 DSH `0.3.0-rc.5` CLI（或对应版本的 DSH 源码 checkout 里的 `pnpm dsh`）。
 
 ```sh
 corepack pnpm install
-corepack pnpm check       # 类型检查 + 30 个行为测试（5 个测试文件） + 构建
+corepack pnpm check       # 类型检查 + 33 个行为测试（5 个测试文件） + 构建
 corepack pnpm pack        # 生成 dsh-codex-ux-0.1.0.tgz
 ```
 
@@ -90,7 +90,7 @@ src/client/format.ts             用时、分组标签与折叠保留规则
 src/client/default-view.ts       默认视图偏好写入与会话列表订阅
 src/client/locales.ts            `codex` 命名空间中英词典
 tests/                           模型、格式化、默认视图与组件交互测试
-tsdown.config.ts                 独立 Host/Client 构建（含 CSS Modules 编译与样式注入）
+tsdown.config.ts                 独立 Host/Client 构建（含 CSS Modules 编译与注册样式元数据）
 cordis.patch.yml                 bundle layer：插入 id=dsh-codex-ux、name=dsh-codex-ux 的插件行
 ```
 
@@ -100,7 +100,7 @@ cordis.patch.yml                 bundle layer：插入 id=dsh-codex-ux、name=ds
 - 活动分组在可见节点上单遍完成；相邻同类项目合并，跨助手正文会关闭当前分组。用户消息、最终正文与轮次提示在折叠状态保留。
 - 图片通过 `ctx.uiConversation.imageUrl` / `peekImageUrl` 加载，并随会话生命周期缓存；Markdown 链接委托给 `MarkdownDelegateProvider`，文件在右侧边栏经 `fileAddressFor` 打开。
 - 所有注册挂在 Cordis effect 上：卸载时槽位注册、词典和会话列表订阅都会自动撤销；不发布不变量伴生入口。
-- 构建使用 tsdown + lightningcss 复刻 DSH 的 lazy-CJS factory 产物：`.module.css` 被编译成带哈希类名的模块，并在模块求值时向 `document.head` 注入一个带 `data-plugin-css` 的 `<style>` 标签。
+- 构建使用 tsdown + lightningcss 输出 DSH 0.3 的 lazy-CJS factory 产物：`.module.css` 被编译成带哈希类名的模块，样式文本作为注册 `meta` 的 `stylesheets` 描述符交给 DSH 渲染器安装，随插件卸载/热替换清理。
 
 ## 已知限制（首版）
 
@@ -109,8 +109,9 @@ cordis.patch.yml                 bundle layer：插入 id=dsh-codex-ux、name=ds
 - **文件与图片交互**：文件链接从顶部打开，不带行号跳转；图片缩略图暂无灯箱或查看原图动作。
 - **留待 Phase B/C 的体验项**：`+/−` 差异行数、Undo/checkpoint、diff review、图片右侧画布标签页、视图下拉头部与输入框（composer）改版不在 Phase A 范围内；当前回执只列出文件路径，不做行数统计或差异审阅。
 - **默认视图仅写浏览器本地存储**：`localStorage` 中 `dsh.conversation.<sessionId>` 写入 `view: "codex"`；在插件激活前已经渲染的会话要重新选择或刷新才生效；排队提交仍由队列 dock 展示。
-- **类型声明**：npm 上的 DSH `0.1.6-alpha.2` 类型声明保留了 `.ts` 说明符，独立仓库的类型推断依赖这些声明，部分上游类型在编辑器中可能退化为宽松类型；运行与构建不受影响。升级 DSH 版本时请同步升级 `devDependencies` 并重新运行 `corepack pnpm check`。
-- **覆盖率**：已有 30 个行为测试（5 个测试文件），但尚未补齐 DSH 仓库要求的 per-file 100% 覆盖率门禁；后续迭代应继续补全分支测试。
+- **类型与测试依赖**：`devDependencies` 全部锁定 DSH `0.3.0-rc.5` 与 React `19.3`；jsdom 测试通过 Vite alias 把 `@deepseek-ai/dsh-client-ui-primitives/client` 指向已发布包内的 `src/client/index.ts`，因此也声明了该源码所需的测试依赖。升级 DSH 版本时需同步升级全部 `@deepseek-ai` 包并重跑 `corepack pnpm check`。
+- **覆盖率**：已有 33 个行为测试（5 个测试文件），但尚未补齐 DSH 仓库要求的 per-file 100% 覆盖率门禁；后续迭代应继续补全分支测试。
+- **运行时验证范围**：0.3.0-rc.5 隔离 profile 已验证 tarball 安装、配置组合、页面启动、样式安装和无浏览器控制台错误；真实会话中的完整交互由 jsdom 组件测试覆盖，仍建议在常用会话里做一次目视验收。
 
 ## 下一步
 

@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { transform } from 'lightningcss'
 import { defineConfig, type TsdownPlugin } from 'tsdown'
@@ -7,24 +7,42 @@ import { defineConfig, type TsdownPlugin } from 'tsdown'
 const PLUGIN_ID = 'dsh-codex-ux'
 const CSS_PREFIX = '\0dsh-codex-ux-css:'
 const CSS_SUFFIX = '.mjs'
+const STYLE_MODULE = 'src/client/CodexView.module.css'
+const STYLE_MODULE_PATH = resolve(STYLE_MODULE)
 
-function styleModule(fileId: string, css: string, classMap: Readonly<Record<string, string>>): string {
-  const lines = [
-    `const css = ${JSON.stringify(css)};`,
-    `const tagId = ${JSON.stringify(`${PLUGIN_ID}/${fileId.split(/[\\/]/u).at(-1) ?? 'style.css'}`)};`,
-    'if (typeof document !== \'undefined\' && document.querySelector(\'style[data-plugin-css=\' + JSON.stringify(tagId) + \']\') === null) {',
-    '  const tag = document.createElement(\'style\');',
-    `  tag.dataset.plugin = ${JSON.stringify(PLUGIN_ID)};`,
-    '  tag.dataset.pluginCss = tagId;',
-    '  tag.textContent = css;',
-    '  document.head.appendChild(tag);',
-    '}',
-    `export default ${JSON.stringify(classMap)};`,
-  ]
-  return lines.join('\n')
+interface CompiledStyleModule {
+  readonly css: string
+  readonly classMap: Readonly<Record<string, string>>
 }
 
-/** Compile `.module.css` to hashed class names and inject one style tag at module evaluation. */
+/**
+ * Compile a CSS Module to hashed local names plus the stylesheet text that the
+ * DSH Client renderer installs from registration metadata.
+ */
+function compileStyleModule(fileId: string): CompiledStyleModule {
+  const source = readFileSync(fileId)
+  const { code, exports: cssExports } = transform({
+    filename: fileId,
+    code: source,
+    cssModules: { pattern: '[hash]_[local]' },
+    minify: true,
+  })
+  const classMap: Record<string, string> = {}
+  for (const [local, value] of Object.entries(cssExports ?? {}).sort(([left], [right]) => (
+    left < right ? -1 : left > right ? 1 : 0
+  ))) {
+    classMap[local] = value.name
+  }
+  return { css: code.toString(), classMap }
+}
+
+/** Client registration metadata read by the renderer; it installs CSS before the factory runs. */
+function stylesheetMeta(): string {
+  const { css } = compileStyleModule(STYLE_MODULE_PATH)
+  return `meta: () => ({ stylesheets: { ${JSON.stringify(STYLE_MODULE)}: { text: () => ${JSON.stringify(css)} } } })`
+}
+
+/** Leave CSS Modules out of tsdown's own pipeline and return only their hashed class maps. */
 const cssModulesPlugin: TsdownPlugin = {
   name: 'dsh-codex-ux-css-modules',
   resolveId(source, importer) {
@@ -34,24 +52,12 @@ const cssModulesPlugin: TsdownPlugin = {
       : resolve(dirname(importer.replace(/\0.*$/u, '')), source)
     return `${CSS_PREFIX}${absolute.replaceAll('\\', '/')}${CSS_SUFFIX}`
   },
-  async load(id) {
+  load(id) {
     if (!id.startsWith(CSS_PREFIX)) return null
     const fileId = id.slice(CSS_PREFIX.length, -CSS_SUFFIX.length)
     this.addWatchFile(fileId)
-    const source = await readFile(fileId)
-    const { code, exports: cssExports } = transform({
-      filename: fileId,
-      code: source,
-      cssModules: { pattern: '[hash]_[local]' },
-      minify: true,
-    })
-    const classMap: Record<string, string> = {}
-    for (const [local, value] of Object.entries(cssExports ?? {}).sort(([left], [right]) => (
-      left < right ? -1 : left > right ? 1 : 0
-    ))) {
-      classMap[local] = value.name
-    }
-    return styleModule(fileId, code.toString(), classMap)
+    const { classMap } = compileStyleModule(fileId)
+    return { code: `export default ${JSON.stringify(classMap)};`, moduleSideEffects: 'no-treeshake' }
   },
 }
 
@@ -84,7 +90,7 @@ export default defineConfig([
       neverBundle: [
         'react',
         'react/jsx-runtime',
-        '@deepseek-ai/dsh-client-ui-primitives',
+        '@deepseek-ai/dsh-client-ui-primitives/client',
       ],
     },
     plugins: [cssModulesPlugin],
@@ -94,7 +100,7 @@ export default defineConfig([
     outputOptions: {
       entryFileNames: 'client.js',
       banner: `window.__ModuleLoader__.load({ id: ${JSON.stringify(PLUGIN_ID)}, factory: (require) => {`,
-      footer: 'return module.exports; } });',
+      footer: () => `return module.exports; }, ${stylesheetMeta()} });`,
       intro: 'var module = { exports: {} }; var exports = module.exports;',
     },
   },

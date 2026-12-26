@@ -1,5 +1,5 @@
 /** Pure presentation helpers for the Codex-style transcript. */
-import type { Translate } from '@deepseek-ai/dsh-client-ui-slots'
+import type { Translate } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { CodexKey } from './locales.ts'
 import type { ActivityCategory, CodexItem, CodexTurn } from './model.ts'
 

@@ -7,7 +7,7 @@ import { CodexView } from '../src/client/CodexView.tsx'
 import type { SessionSnapshot } from '@deepseek-ai/dsh-api-session-controller/client'
 import {
   assistantNode, image, node, runningToolNode, snapshot, toolNode, turnLocation, translator,
-  userNode,
+  retryNode, userNode,
 } from './fixtures.ts'
 
 afterEach(() => {
@@ -290,10 +290,9 @@ describe('CodexView', () => {
     const failed = snapshot([
       node('turn-error', { message: 'model exploded', code: 'E_FAIL', time: 10 }, { turn: 3 }),
       node('turn-max-tokens', { time: 11 }, { turn: 3 }),
-      node('model-retry', { retryState: 'scheduled', time: 12 }, { turn: 3 }),
-      node('model-retry', { retryState: 'started', time: 13 }, { turn: 3 }),
-      node('model-retry', { retryState: 'cancelled', time: 14 }, { turn: 3 }),
-      node('model-retry', { time: 15 }, { turn: 3 }),
+      retryNode('scheduled', { turn: 3, time: 12 }),
+      retryNode('started', { turn: 3, time: 13 }),
+      retryNode('cancelled', { turn: 3, time: 14 }),
     ], { 3: turnLocation(3, 'closed', 10, 20) })
     const props = {
       useChat: (selector: (value: ChatSnapshot) => unknown) => selector(failed),
@@ -318,7 +317,7 @@ describe('CodexView', () => {
     expect(screen.getByText('model exploded')).toBeTruthy()
     expect(screen.getByText('The reply hit the output token limit.')).toBeTruthy()
     expect(screen.getByText('Waiting to retry…')).toBeTruthy()
-    expect(screen.getAllByText('Retrying…')).toHaveLength(2)
+    expect(screen.getAllByText('Retrying…')).toHaveLength(1)
     expect(screen.getByText('Retry cancelled')).toBeTruthy()
   })
 
@@ -383,5 +382,24 @@ describe('CodexView', () => {
     await waitFor(() => {
       expect(screen.getByRole('img', { name: 'Image unavailable' })).toBeTruthy()
     })
+  })
+
+  it('renders user reference and loaded skill tokens as inline chips', () => {
+    const { container } = setup({
+      snapshot: snapshot([
+        userNode('hi @[Design](dsh-session:s1) @notes /review /nope', {
+          turn: 1,
+          labels: ['notes'],
+          skills: ['review'],
+        }),
+      ], { 1: turnLocation(1, 'closed', 1000, 2000) }),
+    })
+    const chips = [...container.querySelectorAll<HTMLElement>('[data-ref-chip]')]
+    expect(chips.map(chip => [chip.dataset.refChip, chip.title, chip.textContent])).toEqual([
+      ['session', '@[Design](dsh-session:s1)', 'Design'],
+      ['session', '@notes', 'notes'],
+      ['skill', '/review', '/review'],
+    ])
+    expect(container.querySelector('[data-codex-view]')?.textContent).toContain('/nope')
   })
 })

@@ -13,6 +13,18 @@ export const CODEX_VIEW_ID = 'codex'
 /** localStorage key prefix shared with ui-conversation's per-session store. */
 const PREFERENCE_PREFIX = 'dsh.conversation'
 
+/** DSH 0.3 persisted draft snapshot with no text, references, quotes, or command. */
+function emptyDraft(): { readonly text: string; readonly references: readonly unknown[] } {
+  return { text: '', references: [] }
+}
+
+/** Keep DSH 0.3 structured drafts and legacy plain-string drafts intact. */
+function preservedDraft(value: unknown): unknown {
+  if (typeof value === 'string') return value
+  if (typeof value === 'object' && value !== null && !Array.isArray(value)) return value
+  return emptyDraft()
+}
+
 function storedObject(raw: string): Record<string, unknown> | undefined {
   try {
     const parsed: unknown = JSON.parse(raw)
@@ -36,13 +48,14 @@ export function ensureCodexViewPreference(sessionId: SessionId, viewId: string):
   try {
     const raw = localStorage.getItem(key)
     if (raw === null) {
-      localStorage.setItem(key, JSON.stringify({ draft: '', view: viewId, viewRequest: null }))
+      localStorage.setItem(key, JSON.stringify({ draft: emptyDraft(), view: viewId, viewRequest: null }))
       return true
     }
     const stored = storedObject(raw)
     if (stored === undefined || (stored.view !== undefined && stored.view !== null)) return false
     localStorage.setItem(key, JSON.stringify({
-      draft: typeof stored.draft === 'string' ? stored.draft : '',
+      ...stored,
+      draft: preservedDraft(stored.draft),
       view: viewId,
       viewRequest: null,
     }))
