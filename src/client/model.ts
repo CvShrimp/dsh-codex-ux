@@ -5,7 +5,7 @@
 import type { ImageAttachmentRef } from '@deepseek-ai/dsh-attachment'
 import type {
   AssistantBlock, AssistantChatData, ChatConversationViewNode, ChatSnapshot, ToolCallBlock,
-  ToolChatData, ToolResultNode,
+  ToolArgs, ToolChatData, ToolResultNode,
 } from '@deepseek-ai/dsh-client-ui-chat/client'
 
 /** Activity kinds that share one collapsible group inside a Turn. */
@@ -130,37 +130,29 @@ function record(value: unknown): Record<string, unknown> | undefined {
   return typeof value === 'object' && value !== null ? value as Record<string, unknown> : undefined
 }
 
-/** Parse recorded tool arguments when they are a JSON object. */
-function parseArgs(raw: string): Record<string, unknown> | undefined {
-  try {
-    return record(JSON.parse(raw))
-  } catch {
-    return undefined
-  }
-}
-
 /** Collapse to one trimmed line and cap text kept for presentation. */
 function oneLine(value: string, max = 600): string {
   const line = value.replace(/\s+/gu, ' ').trim()
   return line.length > max ? `${line.slice(0, max)}…` : line
 }
 
-/** First non-empty string among the preferred argument fields. */
-function firstField(args: Record<string, unknown> | undefined, fields: readonly string[]): string | undefined {
-  if (args === undefined) return undefined
+/** First non-empty string among the preferred lazy argument fields. */
+function firstField(args: ToolArgs, fields: readonly string[]): string | undefined {
   for (const field of fields) {
-    const value = args[field]
-    if (typeof value === 'string' && value.trim() !== '') return value
+    if (!args.has(field)) continue
+    const value = args.text(field)
+    if (value !== undefined && value.trim() !== '') return value
   }
   return undefined
 }
 
 function toolName(block: ToolCallBlock): string {
-  return 'kind' in block ? block.call?.name ?? '' : block.name
+  return block.name || ('kind' in block ? block.call?.name ?? '' : '')
 }
 
-function toolArgs(block: ToolCallBlock): string {
-  return 'kind' in block ? block.call?.argsRaw ?? '' : block.argsRaw
+function rawToolArgs(block: ToolCallBlock): string {
+  if ('kind' in block) return block.call?.argsRaw ?? ''
+  return block.phase === 'start' ? block.argsRaw : ''
 }
 
 function imageRefs(content: readonly unknown[]): ImageAttachmentRef[] {
@@ -182,19 +174,24 @@ function textOf(content: readonly unknown[]): string {
   return parts.join('\n').trim()
 }
 
-function classifyTool(name: string, raw: string, images: readonly ImageAttachmentRef[]): ActivityCategory {
+function classifyTool(name: string, args: ToolArgs, images: readonly ImageAttachmentRef[]): ActivityCategory {
   if (COMMAND_TOOLS.has(name)) return 'commands'
   if (EDIT_TOOLS.has(name)) {
     if (name !== 'str_replace_editor') return 'edits'
-    const command = parseArgs(raw)?.command
+    const command = args.text('command')
     return command === 'create' || command === 'str_replace' || command === 'insert' ? 'edits' : 'tools'
   }
   if (name === 'read_image' || images.length > 0) return 'images'
   return 'tools'
 }
 
-function toolLabel(name: string, raw: string, category: ActivityCategory, fallback: string): string {
-  const args = parseArgs(raw)
+function toolLabel(
+  name: string,
+  args: ToolArgs,
+  raw: string,
+  category: ActivityCategory,
+  fallback: string,
+): string {
   let value: string | undefined
   if (name === 'run_code') {
     value = firstField(args, ['description', 'code'])
@@ -222,16 +219,16 @@ function toolItem(
 ): CodexActivityItem {
   const settled = 'kind' in block
   const name = toolName(block)
-  const raw = toolArgs(block)
+  const raw = rawToolArgs(block)
   const images = settled ? imageRefs(block.content) : []
-  const category = classifyTool(name, raw, images)
+  const category = classifyTool(name, block.args, images)
   const status = !settled ? 'running' : block.isError ? 'error' : 'done'
   const detail = settled && block.isError ? failureDetail(block) : undefined
   return {
     key,
     category,
     name,
-    label: toolLabel(name, raw, category, settled ? block.callId : ''),
+    label: toolLabel(name, block.args, raw, category, settled ? block.callId : ''),
     images,
     status,
     ...detail === undefined || detail === '' ? {} : { detail },
@@ -244,8 +241,10 @@ function turnOf(node: ChatConversationViewNode): number | null {
 }
 
 function nodeTime(node: ChatConversationViewNode): number | undefined {
-  const time = record(node.data)?.time
-  return typeof time === 'number' ? time : undefined
+  const data = record(node.data)
+  if (typeof data?.time === 'number') return data.time
+  const current = record(data?.current)
+  return typeof current?.time === 'number' ? current.time : undefined
 }
 
 function closeGroup(turn: MutableTurn): void {
@@ -398,7 +397,7 @@ function addNotice(turn: MutableTurn, node: ChatConversationViewNode): void {
     turn.items.push({ type: 'notice', id: node.key, code: 'turn-max-tokens' })
     return
   }
-  const retryState = data.retryState
+  const retryState = record(data.current)?.retryState ?? data.retryState
   turn.items.push({
     type: 'notice',
     id: node.key,

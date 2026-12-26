@@ -3,10 +3,10 @@ import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'reac
 import type { ImageAttachmentRef } from '@deepseek-ai/dsh-attachment'
 import type { PendingSubmission, SessionSnapshot } from '@deepseek-ai/dsh-api-session-controller/client'
 import {
-  FileTypeIcon, IconChevronDownOutline14, IconChevronRightOutline14, IconCodeOutline16,
-  IconEditOutline16, MarkdownDelegateProvider, MarkdownText, fileSizeText, projectUserText,
-} from '@deepseek-ai/dsh-client-ui-primitives'
-import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+  FileTypeIcon, IconChevronDownOutlineMedium, IconChevronRightOutlineMedium, IconCodeOutlineMedium,
+  IconEditOutlineMedium, MarkdownDelegateProvider, MarkdownText, ReferenceIconRegular, fileSizeText,
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 // Type-only: the Conversation and Chat slot/standard-prop declarations.
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
@@ -86,9 +86,9 @@ function categoryGlyph(category: ActivityCategory): ReactNode {
     case 'images':
       return <ImageGlyph />
     case 'edits':
-      return <IconEditOutline16 className={css.glyph} size={14} />
+      return <IconEditOutlineMedium className={css.glyph} size={14} />
     case 'tools':
-      return <IconCodeOutline16 className={css.glyph} size={14} />
+      return <IconCodeOutlineMedium className={css.glyph} size={14} />
     case 'thoughts':
       return <ThinkGlyph />
   }
@@ -143,6 +143,102 @@ function Thumb({
       </span>
     </span>
   )
+}
+
+interface UserTextRange {
+  readonly start: number
+  readonly end: number
+  readonly label: string
+  readonly kind: 'session' | 'plain'
+  readonly display?: string
+}
+
+const SESSION_WIRE_RE = /@\[([^\]\n]+)\]\(dsh-session:[^)\s]+\)/gu
+const USER_TOKEN_RE = /(^|\s)(\/[\w-]+(?=\s|$)|@"[^"\n]+"|@[^\s]+)/gu
+const TRAILING_PUNCTUATION_RE = /[.,;:!?，。；：！？]+$/u
+
+/**
+ * Project the sent user text into inline runs and reference chips.
+ * @param text - logged user text, including any session wire form.
+ * @param sessionLabels - exact session labels cited by the message.
+ * @param slashNames - skills loaded for the message that may decorate `/name`.
+ * @returns inline React nodes covering the whole message.
+ */
+function projectUserText(
+  text: string,
+  sessionLabels: readonly string[],
+  slashNames: readonly string[] = [],
+): ReactNode {
+  const ranges: UserTextRange[] = []
+  SESSION_WIRE_RE.lastIndex = 0
+  let wire: RegExpExecArray | null
+  while ((wire = SESSION_WIRE_RE.exec(text)) !== null) {
+    ranges.push({
+      start: wire.index,
+      end: wire.index + wire[0].length,
+      label: wire[0],
+      kind: 'session',
+      display: wire[1] ?? '',
+    })
+  }
+  for (const rawLabel of [...new Set(sessionLabels)].sort((a, b) => b.length - a.length)) {
+    const label = `@${rawLabel}`
+    let start = text.indexOf(label)
+    while (start >= 0) {
+      ranges.push({ start, end: start + label.length, label, kind: 'session' })
+      start = text.indexOf(label, start + label.length)
+    }
+  }
+  USER_TOKEN_RE.lastIndex = 0
+  let match: RegExpExecArray | null
+  while ((match = USER_TOKEN_RE.exec(text)) !== null) {
+    const rawLabel = match[2] ?? ''
+    const tokenStart = match.index + (match[1]?.length ?? 0)
+    const label = rawLabel.startsWith('@"') ? rawLabel : rawLabel.replace(TRAILING_PUNCTUATION_RE, '')
+    if (label.length <= 1) continue
+    if (label.startsWith('/') && !slashNames.includes(label.slice(1))) continue
+    ranges.push({ start: tokenStart, end: tokenStart + label.length, label, kind: 'plain' })
+  }
+  ranges.sort((a, b) => (
+    a.start - b.start || (a.kind === 'session' ? 0 : 1) - (b.kind === 'session' ? 0 : 1) || b.end - a.end
+  ))
+  const parts: ReactNode[] = []
+  let cursor = 0
+  const pushPlain = (from: number, to: number): void => {
+    parts.push(<span key={`t${from}`} className={css.plainRun}>{text.slice(from, to)}</span>)
+  }
+  for (const range of ranges) {
+    if (range.start < cursor) continue
+    if (range.start > cursor) pushPlain(cursor, range.start)
+    const { label, kind } = range
+    const referenceKind = kind === 'session'
+      ? 'session'
+      : label.startsWith('@')
+        ? label.replace(/^@"|"$/gu, '').endsWith('/') ? 'folder' : 'file'
+        : undefined
+    const displayLabel = range.display ?? (
+      referenceKind === undefined
+        ? label
+        : referenceKind === 'session'
+          ? label.slice(1)
+          : label.slice(1).replace(/^"|"$/gu, '').split(/[\\/]/u).filter(Boolean).at(-1) ?? label.slice(1)
+    )
+    parts.push(
+      <span
+        key={range.start}
+        className={referenceKind === undefined ? `${css.refChip} ${css.slashChip}` : css.refChip}
+        data-ref-chip={referenceKind ?? 'skill'}
+        title={label}
+      >
+        {referenceKind !== undefined && <ReferenceIconRegular kind={referenceKind} size={16} className={css.refIcon} />}
+        {displayLabel}
+      </span>,
+    )
+    cursor = range.end
+  }
+  if (parts.length === 0) return <span className={css.plainRun}>{text}</span>
+  if (cursor < text.length) pushPlain(cursor, text.length)
+  return <>{parts}</>
 }
 
 function UserBubble({
@@ -247,8 +343,8 @@ function ActivityRow({
   const glyph = category === 'commands'
     ? <TerminalGlyph />
     : category === 'edits'
-      ? <IconEditOutline16 className={css.glyph} size={14} />
-      : <IconCodeOutline16 className={css.glyph} size={14} />
+      ? <IconEditOutlineMedium className={css.glyph} size={14} />
+      : <IconCodeOutlineMedium className={css.glyph} size={14} />
   return (
     <li className={css.row} data-status={item.status} title={item.label}>
       <span className={css.rowGlyph}>{glyph}</span>
@@ -320,8 +416,8 @@ function ActivityGroupView({
         <span className={css.groupGlyph}>{categoryGlyph(group.category)}</span>
         <span className={css.groupLabel}>{groupLabel(group.category, count, t)}</span>
         {open
-          ? <IconChevronDownOutline14 className={css.chevron} size={14} />
-          : <IconChevronRightOutline14 className={css.chevron} size={14} />}
+          ? <IconChevronDownOutlineMedium className={css.chevron} size={14} />
+          : <IconChevronRightOutlineMedium className={css.chevron} size={14} />}
       </button>
       {open && (
         group.category === 'images'
@@ -394,8 +490,8 @@ function WorkedHeader({
     >
       <span>{turnLabel(turn, live, now, t)}</span>
       {collapsed
-        ? <IconChevronRightOutline14 className={css.chevron} size={14} />
-        : <IconChevronDownOutline14 className={css.chevron} size={14} />}
+        ? <IconChevronRightOutlineMedium className={css.chevron} size={14} />
+        : <IconChevronDownOutlineMedium className={css.chevron} size={14} />}
     </button>
   )
 }
@@ -413,7 +509,7 @@ function EditedFilesCard({
     <div className={css.receipt} role="group" aria-label={t('receipt.label')}>
       <div className={css.receiptSummary}>
         <span className={css.receiptIcon} aria-hidden="true">
-          <IconEditOutline16 size={14} />
+          <IconEditOutlineMedium size={14} />
         </span>
         <span>{t(count === 1 ? 'receipt.editedFiles.one' : 'receipt.editedFiles.other', { count })}</span>
       </div>

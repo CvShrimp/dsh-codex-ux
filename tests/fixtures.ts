@@ -1,6 +1,7 @@
 /** Shared fixtures for dsh-codex-ux unit and component tests. */
 import type { ImageAttachmentRef } from '@deepseek-ai/dsh-attachment'
 import type { ChatConversationViewNode, ChatSnapshot } from '@deepseek-ai/dsh-client-ui-chat/client'
+import { PartialArguments } from '@deepseek-ai/dsh-util-values'
 import type { CodexTranslate } from '../src/client/format.ts'
 import { en, zh, type CodexKey } from '../src/client/locales.ts'
 
@@ -118,6 +119,8 @@ export function toolNode(
       seq: serial,
       time: options.time ?? 3000,
       callId,
+      name: options.callNull === true ? '' : name,
+      args: PartialArguments.fromObject(options.args ?? {}),
       call: options.callNull === true ? null : { name, argsRaw: JSON.stringify(options.args ?? {}) },
       callTime: 2500,
       content,
@@ -138,12 +141,49 @@ export function runningToolNode(
     root: {
       callId: options.callId ?? `call-${serial}`,
       name,
-      argsRaw: JSON.stringify(options.args ?? {}),
       turn: options.turn ?? 1,
       step: 1,
       time: options.time ?? 3000,
+      phase: 'start',
+      argsRaw: JSON.stringify(options.args ?? {}),
+      args: PartialArguments.fromObject(options.args ?? {}),
       subCalls: [],
     },
+  }, turnOption(options.turn))
+}
+
+/** Running tool still streaming its arguments, with no finalized argsRaw string yet. */
+export function preparingToolNode(
+  name: string,
+  options: { turn?: number; rawArgs?: string; callId?: string; time?: number } = {},
+): ChatConversationViewNode {
+  serial += 1
+  return node('tool-call', {
+    root: {
+      callId: options.callId ?? `call-${serial}`,
+      name,
+      phase: 'preparing',
+      turn: options.turn ?? 1,
+      step: 1,
+      time: options.time ?? 3000,
+      args: PartialArguments.fromText(options.rawArgs ?? '{}'),
+      subCalls: [],
+    },
+  }, turnOption(options.turn))
+}
+
+/** Producer-correlated retry chain in its new turn-correlated Chat payload shape. */
+export function retryNode(
+  retryState: 'scheduled' | 'started' | 'cancelled',
+  options: { turn?: number; time?: number } = {},
+): ChatConversationViewNode {
+  serial += 1
+  const current = { kind: 'model-retry', seq: serial, time: options.time ?? 3000, retryState }
+  return node('model-retry', {
+    attempts: [current],
+    current,
+    inFlight: retryState === 'started',
+    failed: false,
   }, turnOption(options.turn))
 }
 

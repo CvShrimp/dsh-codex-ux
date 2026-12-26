@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { ChatConversationViewNode } from '@deepseek-ai/dsh-client-ui-chat/client'
 import { buildCodexTranscript } from '../src/client/model.ts'
 import {
-  assistantNode, image, node, runningToolNode, snapshot, toolNode, turnLocation, userNode,
+  assistantNode, image, node, preparingToolNode, retryNode, runningToolNode, snapshot, toolNode,
+  turnLocation, userNode,
 } from './fixtures.ts'
 
 function rootOf(item: ChatConversationViewNode): unknown {
@@ -114,8 +115,8 @@ describe('buildCodexTranscript', () => {
       node('turn-tail', { turn: 9 }),
       node('turn-error', { message: 'boom', time: 10 }),
       node('turn-max-tokens', { time: 11 }),
-      node('model-retry', { retryState: 'scheduled', time: 12 }),
-      node('model-retry', { retryState: 'weird', time: 13 }),
+      retryNode('scheduled', { time: 12 }),
+      retryNode('cancelled', { time: 13 }),
       node('mystery', { anything: true }, { turn: null }),
     ]
     const turns = buildCodexTranscript(snapshot(nodes, { 1: turnLocation(1, 'closed', 0, 100) }))
@@ -123,7 +124,7 @@ describe('buildCodexTranscript', () => {
     const turn = turns[0]!
     expect(turn.index).toBe(1)
     expect(turn.items.map(item => item.type === 'notice' ? `${item.code}:${item.retryState ?? item.message ?? ''}` : item.type))
-      .toEqual(['turn-error:boom', 'turn-max-tokens:', 'retry:scheduled', 'retry:'])
+      .toEqual(['turn-error:boom', 'turn-max-tokens:', 'retry:scheduled', 'retry:cancelled'])
   })
 
   it('handles session-level nodes with no turn boundary and an empty snapshot', () => {
@@ -177,5 +178,16 @@ describe('buildCodexTranscript', () => {
       toolNode('str_replace_editor', { args: { command: 'str_replace', path: 'src/a.ts' } }),
     ], { 1: turnLocation(1, 'closed', 0, 100) }))
     expect(edit[0]?.items[0]).toMatchObject({ type: 'group', category: 'edits' })
+  })
+
+  it('labels a preparing tool from its streaming partial arguments without argsRaw', () => {
+    const turns = buildCodexTranscript(snapshot([
+      preparingToolNode('bash', { rawArgs: '{"command":"git status', callId: 'preparing', time: 100 }),
+    ], { 1: turnLocation(1, 'open', 100) }))
+    expect(turns[0]?.items[0]).toMatchObject({
+      type: 'group',
+      category: 'commands',
+      items: [{ name: 'bash', label: 'git status', status: 'running' }],
+    })
   })
 })

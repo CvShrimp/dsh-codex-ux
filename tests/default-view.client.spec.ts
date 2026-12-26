@@ -21,7 +21,7 @@ afterEach(() => {
 describe('ensureCodexViewPreference', () => {
   it('writes a complete initial state when no preference exists', () => {
     expect(ensureCodexViewPreference(sid('fresh'), CODEX_VIEW_ID)).toBe(true)
-    expect(stored('fresh')).toEqual({ draft: '', view: 'codex', viewRequest: null })
+    expect(stored('fresh')).toEqual({ draft: { text: '', references: [] }, view: 'codex', viewRequest: null })
   })
 
   it('preserves an explicit view choice', () => {
@@ -31,15 +31,26 @@ describe('ensureCodexViewPreference', () => {
   })
 
   it('adds the view to an existing stored draft without a choice', () => {
-    localStorage.setItem('dsh.conversation.partial', JSON.stringify({ draft: 'keep me', view: null, viewRequest: { view: 'chat', focus: 'x' } }))
+    const draft = {
+      text: 'keep @a.ts',
+      references: [{ source: 'file', ref: 'a.ts', offset: 5, length: 5, label: 'a.ts', clipboardText: '@a.ts' }],
+      quotes: [],
+    }
+    localStorage.setItem('dsh.conversation.partial', JSON.stringify({ draft, view: null, viewRequest: { view: 'chat', focus: 'x' } }))
     expect(ensureCodexViewPreference(sid('partial'), CODEX_VIEW_ID)).toBe(true)
-    expect(stored('partial')).toEqual({ draft: 'keep me', view: 'codex', viewRequest: null })
+    expect(stored('partial')).toEqual({ draft, view: 'codex', viewRequest: null })
+  })
+
+  it('preserves a legacy plain-string draft', () => {
+    localStorage.setItem('dsh.conversation.legacy', JSON.stringify({ draft: 'keep me', view: null, viewRequest: null }))
+    expect(ensureCodexViewPreference(sid('legacy'), CODEX_VIEW_ID)).toBe(true)
+    expect(stored('legacy')).toEqual({ draft: 'keep me', view: 'codex', viewRequest: null })
   })
 
   it('falls back to an empty draft for non-string stored drafts', () => {
     localStorage.setItem('dsh.conversation.weird-draft', JSON.stringify({ draft: 42 }))
     expect(ensureCodexViewPreference(sid('weird-draft'), CODEX_VIEW_ID)).toBe(true)
-    expect(stored('weird-draft')).toEqual({ draft: '', view: 'codex', viewRequest: null })
+    expect(stored('weird-draft')).toEqual({ draft: { text: '', references: [] }, view: 'codex', viewRequest: null })
   })
 
   it('leaves corrupt or non-object stored values untouched', () => {
