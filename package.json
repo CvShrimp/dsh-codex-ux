@@ -2,7 +2,24 @@
   "name": "dsh-codex-ux",
   "version": "0.1.0",
   "description": "Codex-style conversation view for the DeepSeek Harness Web GUI: user bubbles, worked-for timing, and collapsible activity groups over the existing Chat target.",
-  "license": "MIT",
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "dsh",
+    "codex",
+    "conversation-ui",
+    "chat-ui"
+  ],
+  "homepage": "https://github.com/CvShrimp/dsh-codex-ux#readme",
+  "bugs": {
+    "url": "https://github.com/CvShrimp/dsh-codex-ux/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/CvShrimp/dsh-codex-ux.git"
+  },
+  "license": "Apache-2.0",
+  "author": "dsh-codex-ux contributors",
   "type": "module",
   "main": "lib/index.js",
   "types": "lib/index.d.ts",
@@ -46,6 +63,9 @@
   "engines": {
     "node": "^22.19.0 || >=24.0.0",
     "dsh": "^0.1.6-alpha.2"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "packageManager": "pnpm@11.7.0",
   "peerDependencies": {

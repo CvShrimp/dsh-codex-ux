@@ -122,4 +122,4 @@ cordis.patch.yml                 bundle layer：插入 id=dsh-codex-ux、name=ds
 
 ## License
 
-MIT
+Apache-2.0
